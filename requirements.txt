@@ -1,6 +1,6 @@
 streamlit==1.40.2
 streamlit-webrtc==0.47.9
-mediapipe==0.10.14
+mediapipe==0.10.21
 opencv-contrib-python==4.10.0.84
 numpy==1.26.4
 pandas==2.2.3
