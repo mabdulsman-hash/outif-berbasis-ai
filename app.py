@@ -440,7 +440,8 @@ def main():
 
     with tab_foto:
         st.caption("Kamera live tidak jalan di jaringanmu? Ambil foto berdiri tegak dari kepala sampai lutut atau kaki.")
-        shot = st.camera_input("Ambil foto", label_visibility="collapsed")
+        aktif = st.toggle("Aktifkan kamera foto (klik STOP di Kamera live dulu)")
+        shot = st.camera_input("Ambil foto", label_visibility="collapsed") if aktif else None
         if shot:
             img = cv2.imdecode(np.frombuffer(shot.getvalue(), np.uint8), cv2.IMREAD_COLOR)
             out, color = render(img, static_pose(), sel_rows(df))
