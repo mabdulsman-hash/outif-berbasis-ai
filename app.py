@@ -224,7 +224,7 @@ def render(img, pose, sel):
 class Processor(VideoProcessorBase):
     def __init__(self):
         self.pose = mp.solutions.pose.Pose(
-            model_complexity=0, min_detection_confidence=0.5, min_tracking_confidence=0.5)
+            model_complexity=1, min_detection_confidence=0.5, min_tracking_confidence=0.5)
         self.sel = {}
         self.detected = None
 
