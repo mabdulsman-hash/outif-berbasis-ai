@@ -439,11 +439,20 @@ def main():
             live_panel(ctx, df, acara, gender, bodycat)
 
     with tab_foto:
-        st.caption("Kamera live tidak jalan di jaringanmu? Ambil foto berdiri tegak dari kepala sampai lutut atau kaki.")
-        aktif = st.toggle("Aktifkan kamera foto (klik STOP di Kamera live dulu)")
-        shot = st.camera_input("Ambil foto", label_visibility="collapsed") if aktif else None
+        st.caption("Kamera bermasalah? Unggah saja foto dirimu berdiri tegak, bahu sampai kaki terlihat.")
+        mode = st.radio("Sumber foto", ["Unggah foto", "Kamera"], horizontal=True)
+        if mode == "Kamera":
+            shot = st.camera_input("Ambil foto", label_visibility="collapsed")
+        else:
+            shot = st.file_uploader("Pilih foto", type=["jpg", "jpeg", "png"])
         if shot:
             img = cv2.imdecode(np.frombuffer(shot.getvalue(), np.uint8), cv2.IMREAD_COLOR)
+            if img is None:
+                st.error("Foto tidak bisa dibaca. Coba file JPG atau PNG lain.")
+                st.stop()
+            m = max(img.shape[:2])
+            if m > 960:
+                img = cv2.resize(img, None, fx=960 / m, fy=960 / m, interpolation=cv2.INTER_AREA)
             out, color = render(img, static_pose(), sel_rows(df))
             if color:
                 st.session_state.last_detected = color
