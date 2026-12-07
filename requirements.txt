@@ -1,0 +1,6 @@
+streamlit>=1.37
+streamlit-webrtc>=0.47
+mediapipe==0.10.14
+numpy<2
+pandas
+anthropic

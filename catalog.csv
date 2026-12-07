@@ -1,0 +1,22 @@
+id,nama,kategori,warna,hex,gaya,acara,potongan,untuk,file
+kemeja_oxford_putih,Kemeja Oxford putih,atasan,putih,#F2F2EE,formal|smart casual,kampus|kerja|formal,regular,unisex,assets/clothes/kemeja_oxford_putih.png
+kaos_polos_hitam,Kaos polos hitam,atasan,hitam,#1B1B1D,kasual,santai|nongkrong|kampus,regular,unisex,assets/clothes/kaos_polos_hitam.png
+kaos_oversize_putih,Kaos oversize putih,atasan,putih,#F5F5F5,streetwear,santai|nongkrong,loose,unisex,assets/clothes/kaos_oversize_putih.png
+flanel_merah,Kemeja flanel kotak merah,atasan,merah,#A3262A,kasual,santai|nongkrong,regular,unisex,assets/clothes/flanel_merah.png
+polo_navy,Polo shirt navy,atasan,biru,#1F2F5C,smart casual,kampus|kerja,slim,pria,assets/clothes/polo_navy.png
+batik_coklat,Kemeja batik coklat,atasan,coklat,#7A4B2A,formal|tradisional,kerja|formal,regular,pria,assets/clothes/batik_coklat.png
+sweater_krem,Sweater rajut krem,atasan,krem,#E3D3B8,kasual,santai|kampus,regular,unisex,assets/clothes/sweater_krem.png
+blouse_putih,Blouse putih,atasan,putih,#F7F4EF,smart casual,kampus|kerja|formal,regular,wanita,assets/clothes/blouse_putih.png
+blouse_pink,Blouse pink dusty,atasan,pink,#D9A5B3,feminin,nongkrong|kampus,regular,wanita,assets/clothes/blouse_pink.png
+chino_krem,Celana chino krem,bawahan,krem,#CDB68E,smart casual,kampus|kerja|nongkrong,slim,unisex,assets/clothes/chino_krem.png
+jeans_biru,Jeans biru,bawahan,biru,#355C8A,kasual,santai|nongkrong|kampus,regular,unisex,assets/clothes/jeans_biru.png
+bahan_hitam,Celana bahan hitam,bawahan,hitam,#1C1C1E,formal,kerja|formal|kampus,slim,unisex,assets/clothes/bahan_hitam.png
+jogger_abu,Jogger abu-abu,bawahan,abu,#7C7F86,kasual,santai,loose,unisex,assets/clothes/jogger_abu.png
+cargo_hijau,Celana cargo hijau army,bawahan,hijau,#4B5A3A,streetwear,santai|nongkrong,loose,unisex,assets/clothes/cargo_hijau.png
+kulot_hitam,Kulot hitam,bawahan,hitam,#222226,smart casual,kampus|kerja|formal,loose,wanita,assets/clothes/kulot_hitam.png
+rok_plisket_krem,Rok plisket krem,bawahan,krem,#D8C6A5,feminin,kampus|nongkrong|formal,regular,wanita,assets/clothes/rok_plisket_krem.png
+jaket_denim,Jaket denim,outer,biru,#4A6FA5,kasual,santai|nongkrong,regular,unisex,assets/clothes/jaket_denim.png
+blazer_hitam,Blazer hitam,outer,hitam,#202024,formal,kerja|formal,slim,unisex,assets/clothes/blazer_hitam.png
+hoodie_abu,Hoodie abu-abu,outer,abu,#8A8D93,streetwear,santai|kampus,loose,unisex,assets/clothes/hoodie_abu.png
+bomber_hijau,Jaket bomber hijau,outer,hijau,#3E4F34,streetwear,nongkrong|santai,regular,unisex,assets/clothes/bomber_hijau.png
+cardigan_coklat,Cardigan coklat,outer,coklat,#8B6B4A,kasual,kampus|santai,regular,unisex,assets/clothes/cardigan_coklat.png
