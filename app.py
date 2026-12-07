@@ -2,6 +2,10 @@
 import functools
 import os
 import re
+import threading
+
+os.environ.setdefault("GLOG_minloglevel", "2")
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 
 import av
 import cv2
@@ -221,18 +225,36 @@ def render(img, pose, sel):
     return out, color
 
 
+_POSE = None
+_POSE_LOCK = threading.Lock()
+_RUN_LOCK = threading.Lock()
+
+
+def shared_pose():
+    """Satu model pose dipakai ulang agar tidak membuat graph MediaPipe berulang-ulang."""
+    global _POSE
+    with _POSE_LOCK:
+        if _POSE is None:
+            _POSE = mp.solutions.pose.Pose(
+                model_complexity=1, min_detection_confidence=0.5, min_tracking_confidence=0.5)
+        return _POSE
+
+
 class Processor(VideoProcessorBase):
     def __init__(self):
-        self.pose = mp.solutions.pose.Pose(
-            model_complexity=1, min_detection_confidence=0.5, min_tracking_confidence=0.5)
         self.sel = {}
         self.detected = None
 
     def recv(self, frame):
         img = cv2.flip(frame.to_ndarray(format="bgr24"), 1)  # cermin
-        out, color = render(img, self.pose, self.sel)
-        if color:
-            self.detected = color
+        out = img
+        try:
+            with _RUN_LOCK:
+                out, color = render(img, shared_pose(), self.sel)
+            if color:
+                self.detected = color
+        except Exception:
+            out = img
         return av.VideoFrame.from_ndarray(out, format="bgr24")
 
 
@@ -276,7 +298,7 @@ def show_recs(df, detected, acara, gender, bodycat, prefix):
             c.button("Coba pakai", key=f"{prefix}_{kat}_{r.id}", on_click=set_sel, args=(kat, r.id))
 
 
-@st.fragment(run_every=1.5)
+@st.fragment(run_every=2)
 def live_panel(ctx, df, acara, gender, bodycat):
     if not ctx.state.playing:
         st.info("Klik Start di kamera, lalu izinkan akses kamera. Rekomendasi muncul di sini secara langsung.")
@@ -409,7 +431,7 @@ def main():
         with c1:
             ctx = webrtc_streamer(
                 key="outfit-live", video_processor_factory=Processor, rtc_configuration=RTC,
-                media_stream_constraints={"video": {"width": {"ideal": 640}, "height": {"ideal": 480}}, "audio": False},
+                media_stream_constraints={"video": {"width": {"ideal": 480}, "height": {"ideal": 360}}, "audio": False},
                 async_processing=True)
             if ctx.video_processor:
                 ctx.video_processor.sel = sel_rows(df)
