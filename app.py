@@ -426,17 +426,20 @@ def main():
 
     tab_live, tab_foto, tab_chat, tab_katalog = st.tabs(["Kamera live", "Foto", "Chat stylist", "Katalog"])
 
+    ctx = None
     with tab_live:
-        c1, c2 = st.columns([3, 2], gap="large")
-        with c1:
-            ctx = webrtc_streamer(
-                key="outfit-live", video_processor_factory=Processor, rtc_configuration=RTC,
-                media_stream_constraints={"video": {"width": {"ideal": 480}, "height": {"ideal": 360}}, "audio": False},
-                async_processing=True)
-            if ctx.video_processor:
-                ctx.video_processor.sel = sel_rows(df)
-        with c2:
-            live_panel(ctx, df, acara, gender, bodycat)
+        st.caption("Eksperimental: di Streamlit Cloud gratis kamera live sering gagal. Kalau macet, pakai tab Foto.")
+        if st.toggle("Aktifkan kamera live"):
+            c1, c2 = st.columns([3, 2], gap="large")
+            with c1:
+                ctx = webrtc_streamer(
+                    key="outfit-live", video_processor_factory=Processor, rtc_configuration=RTC,
+                    media_stream_constraints={"video": {"width": {"ideal": 480}, "height": {"ideal": 360}}, "audio": False},
+                    async_processing=True)
+                if ctx.video_processor:
+                    ctx.video_processor.sel = sel_rows(df)
+            with c2:
+                live_panel(ctx, df, acara, gender, bodycat)
 
     with tab_foto:
         st.caption("Kamera bermasalah? Unggah saja foto dirimu berdiri tegak, bahu sampai kaki terlihat.")
@@ -463,7 +466,7 @@ def main():
 
     with tab_chat:
         detected = st.session_state.last_detected
-        if ctx.video_processor and ctx.video_processor.detected:
+        if ctx is not None and ctx.video_processor and ctx.video_processor.detected:
             detected = ctx.video_processor.detected
         for m in st.session_state.messages:
             with st.chat_message(m["role"]):
