@@ -174,12 +174,25 @@ $("btnReset").onclick=()=>{state.sel={atasan:null,bawahan:null,outer:null};sig="
 const sm=(k,v)=>{smooth[k]=smooth[k]===undefined?v:smooth[k]+(v-smooth[k])*0.5;return smooth[k];};
 const byId=id=>CATALOG.find(i=>i.id===id);
 function drawGarment(id,x,y,w,h){const it=byId(id);if(!it||w<8||h<8)return;cx.drawImage(it.draw,x,y,w,h);}
+const dc=document.createElement("canvas");dc.width=320;dc.height=240;const dx=dc.getContext("2d");
+let detMs=40,detTimer=null;
+function detectLoop(){
+  if(!state.running)return;
+  let wait=100;
+  if(landmarker&&vid.readyState>=2&&!document.hidden){
+    const t0=performance.now();
+    try{dx.drawImage(vid,0,0,dc.width,dc.height);lastRes=landmarker.detectForVideo(dc,t0);}catch(e){}
+    detMs=detMs*0.7+(performance.now()-t0)*0.3;
+    wait=Math.max(70,detMs*1.5);
+  }
+  detTimer=setTimeout(detectLoop,wait);
+}
 function frame(){
   if(!state.running)return;
+  if(document.hidden){requestAnimationFrame(frame);return;}
   const W=cv.width,H=cv.height;
   if(vid.readyState>=2){
     cx.save();cx.translate(W,0);cx.scale(-1,1);cx.drawImage(vid,0,0,W,H);cx.restore();
-    if(landmarker&&vid.currentTime!==lastT){lastT=vid.currentTime;try{lastRes=landmarker.detectForVideo(vid,performance.now());}catch(e){}}
     const lm=lastRes&&lastRes.landmarks&&lastRes.landmarks[0];
     if(lm){
       const P=i=>({x:(1-lm[i].x)*W,y:lm[i].y*H,v:lm[i].visibility??1});
@@ -189,7 +202,7 @@ function frame(){
         const shW=sm("shW",Math.abs(ls.x-rs.x)),hipW=sm("hipW",Math.abs(lh.x-rh.x)),torso=hipY-shY;
         if(torso>20&&shW>20){
           const now=performance.now();
-          if(now-lastColorT>600){lastColorT=now;
+          if(now-lastColorT>800){lastColorT=now;
             const c=sampleColor(cX-shW*.25,shY+torso*.25,shW*.5,torso*.6);
             if(c&&c!==state.detected){state.detected=c;renderRecs();}}
           if(state.sel.bawahan){const ank=Math.min(la.v,ra.v)>0.4?(la.y+ra.y)/2:hipY+torso*1.7,by=hipY-torso*.06;
@@ -224,10 +237,9 @@ async function fillDevices(){
 async function initPose(){
   const fs=await FilesetResolver.forVisionTasks(WASM);
   const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:"VIDEO",numPoses:1});
-  try{landmarker=await PoseLandmarker.createFromOptions(fs,opt("GPU"));}
-  catch(e){landmarker=await PoseLandmarker.createFromOptions(fs,opt("CPU"));}
+  landmarker=await PoseLandmarker.createFromOptions(fs,opt("CPU"));
 }
-function stop(){state.running=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}vid.srcObject=null;}
+function stop(){state.running=false;clearTimeout(detTimer);lastRes=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}vid.srcObject=null;}
 async function start(){
   stop();setStatus("Meminta izin kamera...");
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setStatus("Browser ini tidak mendukung kamera. Buka lewat alamat https.");return;}
@@ -238,11 +250,11 @@ async function start(){
   catch(e){camError(e);return;}
   vid.srcObject=stream;
   try{await vid.play();}catch(e){}
-  cv.width=vid.videoWidth||640;cv.height=vid.videoHeight||480;
+  const vw=vid.videoWidth||640,vh=vid.videoHeight||480;cv.width=Math.min(vw,480);cv.height=Math.round(cv.width*vh/vw);
   await fillDevices();
   if(!landmarker){setStatus("Memuat model pose (sekali saja, butuh internet)...");
     try{await initPose();}catch(e){setStatus("Gagal memuat model pose: "+e.message+". Cek koneksi internet atau coba jaringan lain.");return;}}
-  state.running=true;setStatus("");requestAnimationFrame(frame);
+  state.running=true;setStatus("");requestAnimationFrame(frame);detectLoop();
 }
 $("btnStart").onclick=start;
 $("btnStop").onclick=()=>{stop();setStatus("Kamera dimatikan.");};
