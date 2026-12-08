@@ -62,6 +62,15 @@ h3{font-size:1rem;margin:14px 0 4px}
         <div class="f"><label for="berat">Berat (kg)</label><input id="berat" type="number" value="60" min="30" max="200"></div>
       </div>
       <p style="margin:14px 0 0">Warna yang sedang kamu pakai: <span class="chip" id="det">belum terdeteksi</span></p>
+      <div class="row">
+        <div class="f"><label for="tone">Warna kulit</label><select id="tone"></select></div>
+        <div class="f"><label for="under">Undertone</label><select id="under"></select></div>
+      </div>
+      <div class="row">
+        <button id="btnSkin">Analisis ulang kulit</button>
+        <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="lite" style="width:auto"> Mode hemat</label>
+      </div>
+      <p class="note">Gender dipilih manual di atas dan tidak ditebak dari wajah. Warna kulit hanya perkiraan dan bisa dikoreksi.</p>
       <div id="recs"></div>
       <div class="row"><button id="btnReset">Lepas semua</button></div>
     </div>
@@ -75,7 +84,7 @@ const CATALOG=[{"id": "kemeja_oxford_putih", "nama": "Kemeja Oxford putih", "kat
 const HARMONY={hitam:["putih","abu","krem","merah","biru"],putih:["hitam","biru","krem","coklat","hijau","abu"],abu:["hitam","putih","biru","merah"],merah:["hitam","putih","biru","abu","krem"],biru:["putih","krem","abu","coklat","hitam"],hijau:["krem","putih","coklat","hitam"],kuning:["biru","hitam","putih","abu"],coklat:["krem","putih","biru","hijau"],krem:["coklat","putih","biru","hijau","hitam"],ungu:["putih","abu","hitam","krem"],pink:["putih","abu","biru","hitam"],oranye:["biru","putih","hitam","krem"]};
 const DARK=new Set(["hitam","biru","hijau","coklat","abu"]);
 const $=id=>document.getElementById(id);
-const vid=$("vid"),cv=$("cv"),cx=cv.getContext("2d",{willReadFrequently:true});
+const vid=$("vid"),cv=$("cv"),cx=cv.getContext("2d");cx.imageSmoothingQuality="low";
 const state={sel:{atasan:null,bawahan:null,outer:null},detected:null,running:false};
 let stream=null,landmarker=null,lastRes=null,lastT=-1,lastColorT=0,sig="",smooth={};
 
@@ -90,7 +99,7 @@ function placeholder(kat,hex){
 }
 function prepare(img){
   try{
-    const m=Math.max(img.naturalWidth,img.naturalHeight),s=Math.min(1,700/m);
+    const m=Math.max(img.naturalWidth,img.naturalHeight),s=Math.min(1,300/m);
     const w=Math.round(img.naturalWidth*s),h=Math.round(img.naturalHeight*s);
     const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");
     x.drawImage(img,0,0,w,h);
@@ -124,19 +133,46 @@ function colorName(r,g,b){const [h,s,v]=rgb2hsv(r,g,b);
   if(h<20)return v<150?"coklat":"oranye";if(h<35)return v>=150?"kuning":"coklat";
   if(h<85)return"hijau";if(h<130)return"biru";return"ungu";}
 function sampleColor(x,y,w,h){
-  x=Math.max(0,Math.round(x));y=Math.max(0,Math.round(y));w=Math.round(Math.min(w,cv.width-x));h=Math.round(Math.min(h,cv.height-y));
-  if(w<4||h<4)return null;
-  const d=cx.getImageData(x,y,w,h).data;let r=0,g=0,b=0,n=0;
+  const W=cv.width,H=cv.height;
+  x=Math.max(0,x);y=Math.max(0,y);w=Math.min(w,W-x);h=Math.min(h,H-y);
+  if(w<8||h<8)return null;
+  const k=dc.width/W,l=dc.height/H;
+  const sx=Math.round((W-(x+w))*k),sy=Math.round(y*l),sw=Math.max(2,Math.round(w*k)),sh=Math.max(2,Math.round(h*l));
+  const d=dx.getImageData(sx,sy,sw,sh).data;let r=0,g=0,b=0,n=0;
   for(let i=0;i<d.length;i+=16){r+=d[i];g+=d[i+1];b+=d[i+2];n++;}
-  return colorName(r/n,g/n,b/n);
+  return n?colorName(r/n,g/n,b/n):null;
 }
+
+/* ---------- analisis kulit ---------- */
+const TONES=["Terang","Sedang","Sawo matang","Gelap"],UNDER=["Hangat","Netral","Dingin"];
+let palette=[],skinSamples=[],skinLocked=false,lite=false;
+function rgb2lab(r,g,b){
+  const f=c=>{c/=255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);};
+  const R=f(r),G=f(g),B=f(b);
+  const X=(R*0.4124+G*0.3576+B*0.1805)/0.95047,Y=R*0.2126+G*0.7152+B*0.0722,Z=(R*0.0193+G*0.1192+B*0.9505)/1.08883;
+  const t=v=>v>0.008856?Math.cbrt(v):7.787*v+16/116;
+  const fx=t(X),fy=t(Y),fz=t(Z);
+  return [116*fy-16,500*(fx-fy),200*(fy-fz)];
+}
+function skinClass(L,a,b){
+  const tone=L>=68?"Terang":L>=55?"Sedang":L>=42?"Sawo matang":"Gelap";
+  const ratio=b/Math.max(a,1);
+  const under=ratio>1.55?"Hangat":ratio<1.15?"Dingin":"Netral";
+  return {tone,under};
+}
+function skinPalette(tone,under){
+  let p=under==="Hangat"?["coklat","krem","hijau","oranye","kuning"]:under==="Dingin"?["biru","abu","putih","pink","ungu","hitam"]:["biru","putih","hitam","hijau","krem","abu"];
+  if(tone==="Gelap")p=p.concat(["putih","kuning","merah","krem"]);else if(tone==="Terang")p=p.concat(["biru","hijau","pink"]);
+  return [...new Set(p)];
+}
+/* end skin */
 
 /* ---------- rekomendasi ---------- */
 function bodyCat(){const t=+$("tinggi").value||165,b=+$("berat").value||60,bmi=b/((t/100)**2);return bmi<18.5?"kurus":bmi<25?"normal":"berisi";}
 function recommend(kat,n=2){
   const det=state.detected,bc=bodyCat(),g=$("gender").value,a=$("acara").value;
   const pool=CATALOG.filter(i=>i.kategori===kat&&(g==="Semua"||i.untuk===g.toLowerCase()||i.untuk==="unisex"));
-  const score=i=>{let s=0;const h=HARMONY[det];
+  const score=i=>{let s=0;const h=HARMONY[det];if(palette.length&&palette.includes(i.warna))s+=1;
     if(det&&h&&h.includes(i.warna))s+=2-0.1*h.indexOf(i.warna);
     if(a!=="Semua"&&i.acara.includes(a))s+=1.5;
     if(bc==="kurus"&&["regular","loose"].includes(i.potongan))s+=.6;
@@ -149,7 +185,7 @@ function thumb(it){const c=document.createElement("canvas");c.width=c.height=56;
   const s=Math.min(56/it.draw.width,56/it.draw.height),w=it.draw.width*s,h=it.draw.height*s;
   x.fillStyle="#262a36";x.fillRect(0,0,56,56);x.drawImage(it.draw,(56-w)/2,(56-h)/2,w,h);c.style.borderRadius="12px";return c;}
 function renderRecs(){
-  const s=[state.detected,$("gender").value,$("acara").value,bodyCat(),JSON.stringify(state.sel),CATALOG.filter(i=>i.draw&&i.draw.tagName==="CANVAS"&&i.draw.width!==400).length].join("|");
+  const s=[palette.join(","),state.detected,$("gender").value,$("acara").value,bodyCat(),JSON.stringify(state.sel),CATALOG.filter(i=>i.draw&&i.draw.tagName==="CANVAS"&&i.draw.width!==400).length].join("|");
   if(s===sig)return;sig=s;
   $("det").textContent=state.detected||"belum terdeteksi";
   const box=$("recs");box.innerHTML="";
@@ -168,14 +204,48 @@ function renderRecs(){
   }
 }
 ["gender","acara","tinggi","berat"].forEach(id=>$(id).addEventListener("input",()=>{sig="";renderRecs();}));
+function fillSkinSelects(){
+  const t=$("tone"),u=$("under");
+  t.innerHTML='<option value="">Menunggu analisis...</option>'+TONES.map(x=>"<option>"+x+"</option>").join("");
+  u.innerHTML='<option value="">Menunggu analisis...</option>'+UNDER.map(x=>"<option>"+x+"</option>").join("");
+}
+function applySkinSelects(){
+  const t=$("tone").value,u=$("under").value;
+  palette=(t&&u)?skinPalette(t,u):[];sig="";renderRecs();
+}
+fillSkinSelects();
+$("tone").onchange=()=>{skinLocked=true;applySkinSelects();};
+$("under").onchange=()=>{skinLocked=true;applySkinSelects();};
+$("btnSkin").onclick=()=>{skinSamples=[];skinLocked=false;fillSkinSelects();palette=[];sig="";renderRecs();};
 $("btnReset").onclick=()=>{state.sel={atasan:null,bawahan:null,outer:null};sig="";renderRecs();};
 
 /* ---------- pose + gambar ---------- */
 const sm=(k,v)=>{smooth[k]=smooth[k]===undefined?v:smooth[k]+(v-smooth[k])*0.5;return smooth[k];};
 const byId=id=>CATALOG.find(i=>i.id===id);
 function drawGarment(id,x,y,w,h){const it=byId(id);if(!it||w<8||h<8)return;cx.drawImage(it.draw,x,y,w,h);}
-const dc=document.createElement("canvas");dc.width=320;dc.height=240;const dx=dc.getContext("2d");
+const dc=document.createElement("canvas");dc.width=320;dc.height=240;const dx=dc.getContext("2d",{willReadFrequently:true});
 let detMs=40,detTimer=null;
+function sampleSkin(lm){
+  const w=dc.width,h=dc.height,n=lm[0],le=lm[2],re=lm[5];
+  if(Math.min(n.visibility??1,le.visibility??1,re.visibility??1)<0.5)return;
+  const d=Math.abs(le.x-re.x)*w;if(d<8)return;
+  const half=Math.max(2,Math.round(d*0.18)),px=[];
+  for(const sx of[-0.8,0.8]){
+    const cx_=n.x*w+sx*d,cy_=n.y*h+0.1*d;
+    const x0=Math.max(0,Math.round(cx_-half)),y0=Math.max(0,Math.round(cy_-half));
+    const ww=Math.min(2*half,w-x0),hh=Math.min(2*half,h-y0);if(ww<2||hh<2)continue;
+    const dta=dx.getImageData(x0,y0,ww,hh).data;
+    for(let i=0;i<dta.length;i+=4)px.push([dta[i],dta[i+1],dta[i+2]]);
+  }
+  if(px.length<8)return;
+  const med=k=>{const a=px.map(p=>p[k]).sort((x,y)=>x-y);return a[a.length>>1];};
+  skinSamples.push(rgb2lab(med(0),med(1),med(2)));
+  if(skinSamples.length>=12){
+    const m=k=>{const a=skinSamples.map(v=>v[k]).sort((x,y)=>x-y);return a[a.length>>1];};
+    const c=skinClass(m(0),m(1),m(2));
+    $("tone").value=c.tone;$("under").value=c.under;skinLocked=true;applySkinSelects();
+  }
+}
 function detectLoop(){
   if(!state.running)return;
   let wait=100;
@@ -183,7 +253,10 @@ function detectLoop(){
     const t0=performance.now();
     try{dx.drawImage(vid,0,0,dc.width,dc.height);lastRes=landmarker.detectForVideo(dc,t0);}catch(e){}
     detMs=detMs*0.7+(performance.now()-t0)*0.3;
-    wait=Math.max(70,detMs*1.5);
+    const lm0=lastRes&&lastRes.landmarks&&lastRes.landmarks[0];
+    if(lm0&&!skinLocked){try{sampleSkin(lm0);}catch(e){}}
+    if(detMs>110&&!lite){lite=true;$("lite").checked=true;applySize();}
+    wait=Math.max(lite?200:70,detMs*1.5);
   }
   detTimer=setTimeout(detectLoop,wait);
 }
@@ -209,7 +282,7 @@ function frame(){
             drawGarment(state.sel.bawahan,cX-hipW*1.05,by,hipW*2.1,ank-by);}
           if(state.sel.atasan)drawGarment(state.sel.atasan,cX-shW*.95,shY-torso*.15,shW*1.9,torso*1.4);
           if(state.sel.outer)drawGarment(state.sel.outer,cX-shW*1.08,shY-torso*.2,shW*2.16,torso*1.55);
-          setStatus("");
+          setStatus(skinLocked?"":"Menganalisis warna kulit... hadap kamera dan diam sebentar.");
         }
       }else setStatus("Mundur sedikit agar bahu sampai pinggul terlihat.");
     }else if(landmarker)setStatus("Badan belum terdeteksi. Berdiri di depan kamera.");
@@ -239,6 +312,11 @@ async function initPose(){
   const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:"VIDEO",numPoses:1});
   landmarker=await PoseLandmarker.createFromOptions(fs,opt("CPU"));
 }
+function applySize(){
+  const vw=vid.videoWidth||640,vh=vid.videoHeight||480,cap=lite?320:480;
+  cv.width=Math.min(vw,cap);cv.height=Math.round(cv.width*vh/vw);
+}
+$("lite").onchange=()=>{lite=$("lite").checked;if(stream)applySize();};
 function stop(){state.running=false;clearTimeout(detTimer);lastRes=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}vid.srcObject=null;}
 async function start(){
   stop();setStatus("Meminta izin kamera...");
@@ -250,7 +328,7 @@ async function start(){
   catch(e){camError(e);return;}
   vid.srcObject=stream;
   try{await vid.play();}catch(e){}
-  const vw=vid.videoWidth||640,vh=vid.videoHeight||480;cv.width=Math.min(vw,480);cv.height=Math.round(cv.width*vh/vw);
+  applySize();
   await fillDevices();
   if(!landmarker){setStatus("Memuat model pose (sekali saja, butuh internet)...");
     try{await initPose();}catch(e){setStatus("Gagal memuat model pose: "+e.message+". Cek koneksi internet atau coba jaringan lain.");return;}}
