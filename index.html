@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ruang Pas AI - Kamera live</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&family=Karla:wght@400;600&display=swap">
@@ -50,6 +51,7 @@ h3{font-size:1rem;margin:14px 0 4px}
         <button id="btnStop">Matikan</button>
         <select id="cam" aria-label="Pilih kamera" style="flex:1;min-width:140px"><option value="">Kamera bawaan</option></select>
       </div>
+      <p class="note" id="dbg"></p>
       <p class="note">Berdiri 1,5 sampai 2 meter dari kamera sampai bahu hingga kaki terlihat, dengan cahaya cukup.</p>
     </div>
     <div class="card">
@@ -252,7 +254,10 @@ function detectLoop(){
   if(landmarker&&vid.readyState>=2&&!document.hidden){
     const t0=performance.now();
     try{dx.drawImage(vid,0,0,dc.width,dc.height);lastRes=landmarker.detectForVideo(dc,t0);}catch(e){}
-    detMs=detMs*0.7+(performance.now()-t0)*0.3;
+    const dt=performance.now()-t0;
+    detMs=detMs*0.7+dt*0.3;
+    if(dt>600){slowCount++;if(slowCount>=3){detDisabled=true;lastRes=null;setStatus(SLOW_MSG);return;}}
+    if(performance.now()-lastDbg>1000){lastDbg=performance.now();$("dbg").textContent="Deteksi: "+Math.round(detMs)+" ms per hitungan"+(lite?" (mode hemat)":"");}
     const lm0=lastRes&&lastRes.landmarks&&lastRes.landmarks[0];
     if(lm0&&!skinLocked){try{sampleSkin(lm0);}catch(e){}}
     if(detMs>110&&!lite){lite=true;$("lite").checked=true;applySize();}
@@ -291,7 +296,13 @@ function frame(){
 }
 
 /* ---------- kamera ---------- */
-function setStatus(t){const s=$("status");s.textContent=t;s.style.display=t?"block":"none";}
+const SLOW_MSG="Laptop ini terlalu lambat untuk deteksi live. Kamera tetap menyala, tapi coba versi Foto di aplikasi Streamlit.";
+let lastStatus=null,detDisabled=false,slowCount=0,lastDbg=0;
+function setStatus(t){
+  if(detDisabled&&t!==SLOW_MSG)return;
+  if(t===lastStatus)return;lastStatus=t;
+  const s=$("status");s.textContent=t;s.style.display=t?"block":"none";
+}
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(Object.assign(new Error("timeout"),{name:"TimeoutError"})),ms))]);
 function camError(e){
   const m={NotAllowedError:"Izin kamera ditolak. Klik ikon kamera atau gembok di sebelah alamat, pilih Izinkan, lalu muat ulang halaman.",
@@ -332,7 +343,7 @@ async function start(){
   await fillDevices();
   if(!landmarker){setStatus("Memuat model pose (sekali saja, butuh internet)...");
     try{await initPose();}catch(e){setStatus("Gagal memuat model pose: "+e.message+". Cek koneksi internet atau coba jaringan lain.");return;}}
-  state.running=true;setStatus("");requestAnimationFrame(frame);detectLoop();
+  detDisabled=false;slowCount=0;lastStatus=null;state.running=true;setStatus("");requestAnimationFrame(frame);detectLoop();
 }
 $("btnStart").onclick=start;
 $("btnStop").onclick=()=>{stop();setStatus("Kamera dimatikan.");};
